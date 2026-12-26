@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Antigravity IDE</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span class="brand-title">Local Antigravity IDE</span>
+      <span class="badge badge-local">LOCAL ONLY</span>
+    </div>
+    <div class="topbar-project">
+      <span id="activeProjectPath" class="project-path"></span>
+      <button id="btnAddFolder" class="btn btn-sm">+ Add Folder</button>
+      <button id="btnNewFile" class="btn btn-sm">+ New File</button>
+    </div>
+    <div class="topbar-right">
+      <button id="btnVoiceTest" class="btn btn-sm" title="Read the last AI reply aloud — click again to stop">🔊 Test — Voice</button>
+      <button id="btnMic" class="btn btn-sm" title="Speak your message — click to start/stop dictation">🎤 Mic</button>
+      <button id="btnBrain" class="btn btn-sm" title="View & edit persistent Global + Project Brain memory">🧠 Brain</button>
+      <span id="vramStatus" class="vram-pill">VRAM: idle</span>
+      <button id="btnUnloadVram" class="btn btn-sm btn-danger" title="Unload active models from GPU VRAM">Unload VRAM</button>
+    </div>
+  </header>
+
+  <main id="workbench" class="workbench">
+    <!-- Left Sidebar: Conversations, Projects & Explorer -->
+    <aside id="leftSidebar" class="sidebar">
+      <section class="panel-section">
+        <div class="section-header">
+          <span>CONVERSATIONS</span>
+          <button id="btnNewChatSide" class="icon-btn" title="New Conversation">+</button>
+        </div>
+        <div id="chatList" class="chat-list"></div>
+      </section>
+
+      <section class="panel-section projects-section">
+        <div class="section-header">
+          <span>PROJECTS</span>
+          <button id="btnAddFolderSide" class="icon-btn" title="Open Windows Folder Picker">+</button>
+        </div>
+        <div id="projectList" class="project-list"></div>
+      </section>
+
+      <section class="panel-section explorer-section">
+        <div class="section-header">
+          <span>EXPLORER</span>
+          <button id="btnRefreshTree" class="icon-btn" title="Refresh File Tree">↻</button>
+        </div>
+        <div id="fileTree" class="file-tree"></div>
+      </section>
+    </aside>
+
+    <div id="resizerLeft" class="v-resizer" title="Drag to resize sidebar"></div>
+
+    <!-- Center: Syntax-Highlighted Editor + Terminal -->
+    <section class="center-col">
+      <div class="tabs-bar">
+        <div id="editorTabs" class="editor-tabs"></div>
+        <div class="editor-actions">
+          <span id="langBadge" class="lang-badge"></span>
+          <span id="saveState" class="save-state"></span>
+          <button id="btnSaveFile" class="btn btn-sm" disabled>Save (Ctrl+S)</button>
+        </div>
+      </div>
+
+      <div id="diffBanner" class="diff-banner hidden">
+        <span id="diffBannerTitle">AI modified this file</span>
+        <div class="diff-banner-btns">
+          <button id="btnToggleDiff" class="btn btn-sm">View Diff</button>
+          <button id="btnRevertDiff" class="btn btn-sm btn-danger">Revert</button>
+          <button id="btnDismissDiff" class="btn btn-sm btn-primary">Keep</button>
+        </div>
+      </div>
+
+      <div class="editor-wrap">
+        <div id="emptyEditor" class="empty-editor">
+          <h2>Local Antigravity IDE</h2>
+          <p>Select a file from <strong>Explorer</strong>, type <strong>@</strong> in chat to mention files, paste screenshots for vision models, or click <strong>+ Add Folder</strong> to open another project.</p>
+        </div>
+        <div id="codePane" class="code-pane hidden">
+          <pre id="lineNumbers" class="line-numbers">1</pre>
+          <div class="code-stage">
+            <pre id="codeHighlight" class="code-highlight" aria-hidden="true"></pre>
+            <textarea id="codeEditor" class="code-editor" spellcheck="false" wrap="off"></textarea>
+          </div>
+        </div>
+        <div id="diffPane" class="diff-pane hidden"></div>
+      </div>
+
+      <div id="resizerTerm" class="h-resizer" title="Drag to resize terminal"></div>
+
+      <div id="terminalPane" class="terminal-pane">
+        <div class="terminal-header">
+          <span>TERMINAL</span>
+          <span id="terminalCwd" class="terminal-cwd"></span>
+          <button id="btnClearTerminal" class="icon-btn" title="Clear Terminal">⌫</button>
+        </div>
+        <div id="terminalLog" class="terminal-log"></div>
+        <form id="terminalForm" class="terminal-input-row">
+          <span class="prompt-glyph">&gt;</span>
+          <input id="terminalInput" type="text" placeholder="Run command in active project folder (e.g. python --version, pytest, dir)..." autocomplete="off" />
+        </form>
+      </div>
+    </section>
+
+    <div id="resizerRight" class="v-resizer" title="Drag to resize Agent panel"></div>
+
+    <!-- Right: Antigravity-style Agent Sidebar -->
+    <aside id="rightAgent" class="agent-col">
+      <div class="agent-header">
+        <div class="agent-title">Agent</div>
+        <div class="agent-controls">
+          <div class="mode-switch">
+            <button id="modeAgent" class="mode-btn active" data-mode="agent">Agent</button>
+            <button id="modeAsk" class="mode-btn" data-mode="ask">Ask</button>
+          </div>
+          <select id="confirmSelect" class="think-select" title="Command execution safety">
+            <option value="ask" selected>Ask Commands</option>
+            <option value="safe_tests">Auto Safe Tests</option>
+            <option value="auto_all">Auto Non-Installers</option>
+          </select>
+          <select id="thinkSelect" class="think-select" title="Reasoning / Thinking depth">
+            <option value="false">Think: Off</option>
+            <option value="low">Think: Low</option>
+            <option value="medium" selected>Think: Medium</option>
+            <option value="high">Think: High</option>
+            <option value="max">Think: Extra High</option>
+          </select>
+          <button id="btnNewChat" class="btn btn-sm">New Chat</button>
+        </div>
+      </div>
+
+      <div id="chatMessages" class="chat-messages">
+        <div class="chat-welcome">
+          <div class="welcome-badge">Local Models Only</div>
+          <p>Pick any local model below (<strong>arex2-agent</strong>, <strong>Qwen4 Q8_0</strong>, <strong>DeepSeek-R1 70B</strong>). Type <code>@</code> to attach project files, <code>/</code> for quick commands, or paste images for vision models.</p>
+        </div>
+      </div>
+
+      <div class="composer">
+        <div id="mentionPopup" class="mention-popup hidden"></div>
+        <div id="attachmentChips" class="attachment-chips hidden"></div>
+        <textarea id="promptInput" class="prompt-input" rows="3" placeholder="Ask anything... (@ mention files, / commands, Ctrl+V paste screenshot, Enter send)"></textarea>
+        <div class="model-bar">
+          <div class="model-bar-left">
+            <select id="modelSelect" class="model-select" title="Primary AI Model"></select>
+            <select id="modelSelect2" class="model-select" title="Second AI Model (None = Single AI)"></select>
+            <select id="pairModeSelect" class="ctx-select" title="How AI #1 and AI #2 work together">
+              <option value="review" selected>Review (Code + Check)</option>
+              <option value="team">Teamwork (AI1 Delegates to AI2)</option>
+              <option value="parallel">Parallel (Ask Both)</option>
+              <option value="ai1">Only AI #1</option>
+              <option value="ai2">Only AI #2</option>
+              <option value="harness2">Harness² (Auto-Learn)</option>
+            </select>
+            <select id="ctxSelect" class="ctx-select" title="Context window tokens">
+              <option value="16384">16K</option>
+              <option value="32768" selected>32K</option>
+              <option value="65536">64K</option>
+              <option value="131072">128K</option>
+            </select>
+            <div id="ctxMeter" class="ctx-meter" title="Estimated context usage (auto-trims before hitting limit)">
+              <span id="ctxMeterText">0K / 32K</span>
+              <div class="ctx-meter-bar"><div id="ctxMeterFill" class="ctx-meter-fill"></div></div>
+            </div>
+            <div id="ctxModeBadge" class="ctx-mode-badge" title="Context Mode (SQLite FTS5): Click to refresh saved token stats">
+              <span id="ctxModeBadgeText">FTS5: 0</span>
+            </div>
+            <input id="fileAttachInput" type="file" accept="image/*" multiple class="hidden" />
+            <button id="btnAttachImg" class="icon-btn" title="Attach Screenshot / Image">📎</button>
+            <button id="btnScanModelDir" class="icon-btn" title="Add PC Folder to Auto-Scan Local Models (.gguf)">📂</button>
+            <button id="btnRefreshModels" class="icon-btn" title="Refresh & Rescan Local Models">↻</button>
+          </div>
+          <div class="model-bar-right">
+            <button id="btnStop" class="btn btn-sm btn-danger hidden">Stop</button>
+            <button id="btnSend" class="btn btn-primary btn-sm">Send ↵</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Persistent Brain Memory Modal -->
+  <div id="brainModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>🧠 Persistent Brain Memory (injected into every chat)</span>
+        <button id="btnCloseBrain" class="icon-btn">×</button>
+      </div>
+      <div class="modal-tabs">
+        <button id="tabBrainProject" class="mode-btn active">Project Brain</button>
+        <button id="tabBrainGlobal" class="mode-btn">Global Brain</button>
+        <span id="brainPathLabel" class="project-path"></span>
+      </div>
+      <textarea id="brainTextarea" class="brain-textarea" spellcheck="false" placeholder="Write persistent notes, hardware specs, coding rules, or facts you never want the local AI to forget..."></textarea>
+      <div class="modal-foot">
+        <span id="brainSavedMsg" class="save-state"></span>
+        <button id="btnSaveBrain" class="btn btn-primary btn-sm">Save Brain</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
